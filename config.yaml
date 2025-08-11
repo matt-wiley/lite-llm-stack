@@ -1,0 +1,24 @@
+# LiteLLM Configuration for Docker Compose Setup
+model_list: []
+
+# General proxy settings
+general_settings:
+  master_key: "sk-1234"  # Change this to a secure key
+  enable_mcp_gateway: true
+  # Database URL will be set via environment variable in docker compose
+
+# LiteLLM specific settings
+litellm_settings:
+  drop_params: true  # Automatically handle incompatible parameters
+  set_verbose: false  # Set to true for debugging
+  request_timeout: 60  # Increase for reasoning models
+
+# Router settings for reliability
+router_settings:
+  routing_strategy: "simple-shuffle"
+  enable_pre_call_checks: true
+  allowed_fails: 3
+  cooldown_time: 30
+  retry_policy:
+    "TimeoutErrorRetries": 3
+    "RateLimitErrorRetries": 3

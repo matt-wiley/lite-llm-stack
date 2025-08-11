@@ -1,0 +1,112 @@
+# LiteLLM Docker Compose Stack
+#
+# This stack provides a complete LLM development environment with:
+# - PostgreSQL: Database for LiteLLM configuration and logging
+# - Ollama: Local LLM inference server (supports GPU acceleration)
+# - LiteLLM: Unified API proxy for multiple LLM providers
+# - Open WebUI: Web interface for interacting with LLMs
+#
+# Access points:
+# - Open WebUI: http://localhost:3000 (web chat interface)
+# - LiteLLM API: http://localhost:4000 (OpenAI-compatible API)
+# - Ollama API: http://localhost:11434 (direct Ollama access)
+#
+# Usage:
+# 1. Start: docker-compose up -d
+# 2. Pull models: docker exec litellm-ollama ollama pull llama2
+# 3. Access Open WebUI at http://localhost:3000
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: litellm-postgres
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: litellm_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - litellm-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: litellm-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - litellm-network
+    restart: unless-stopped
+    # healthcheck:
+    #   test: ["CMD-SHELL", "curl", "-f", "http://localhost:11434/api/tags"]
+    #   interval: 30s
+    #   timeout: 10s
+    #   retries: 3
+    # Uncomment the following lines if you have an NVIDIA GPU
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: litellm-proxy
+    ports:
+      - "4000:4000"
+    environment:
+      LITELLM_MASTER_KEY: "sk-1234"
+      DATABASE_URL: "postgresql://litellm:litellm_password@postgres:5432/litellm"
+      STORE_MODEL_IN_DB: "true"
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+    networks:
+      - litellm-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: litellm-open-webui
+    ports:
+      - "3000:8080"
+    environment:
+      OPENAI_API_BASE_URL: "http://litellm:4000/v1"
+      OPENAI_API_KEY: "sk-1234"
+      WEBUI_SECRET_KEY: "your-secret-key-here"
+    volumes:
+      - open_webui_data:/app/backend/data
+    networks:
+      - litellm-network
+    depends_on:
+      - ollama
+      - litellm
+    restart: unless-stopped
+
+networks:
+  litellm-network:
+    driver: bridge
+    name: litellm-network
+
+volumes:
+  postgres_data:
+    name: litellm-postgres-data
+  ollama_data:
+    name: litellm-ollama-data
+  open_webui_data:
+    name: litellm-open-webui-data
