@@ -10,6 +10,7 @@
 # - Open WebUI: http://localhost:3000 (web chat interface)
 # - LiteLLM API: http://localhost:4000 (OpenAI-compatible API)
 # - Ollama API: http://localhost:11434 (direct Ollama access)
+# - Adminer: http://localhost:8080 (database management interface)
 #
 # Usage:
 # 1. Start: docker-compose up -d
@@ -21,6 +22,7 @@ services:
     image: postgres:15-alpine
     container_name: litellm-postgres
     environment:
+      TZ: "UTC"
       POSTGRES_DB: litellm
       POSTGRES_USER: litellm
       POSTGRES_PASSWORD: litellm_password
@@ -51,12 +53,15 @@ services:
     #   timeout: 10s
     #   retries: 3
     # Uncomment the following lines if you have an NVIDIA GPU
+    # --!!-- Requires Docker with NVIDIA Container Toolkit installed
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
-              count: 1
+              count: all
               capabilities: [gpu]
 
   litellm:
@@ -65,8 +70,10 @@ services:
     ports:
       - "4000:4000"
     environment:
+      TZ: "UTC"
       LITELLM_MASTER_KEY: "sk-1234"
       DATABASE_URL: "postgresql://litellm:litellm_password@postgres:5432/litellm"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
       STORE_MODEL_IN_DB: "true"
     volumes:
       - ./config.yaml:/app/config.yaml:ro
@@ -96,6 +103,20 @@ services:
     depends_on:
       - ollama
       - litellm
+    restart: unless-stopped
+
+  adminer:
+    image: adminer:latest
+    container_name: litellm-adminer
+    ports:
+      - "4001:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    networks:
+      - litellm-network
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
 networks:

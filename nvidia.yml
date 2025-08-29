@@ -1,0 +1,24 @@
+# nvidia.yml
+#
+# A minimal Docker Compose file to test NVIDIA GPU access within a container.
+# Make sure you have the NVIDIA Container Toolkit installed on your host system.
+# To run this test, use the command:
+#   docker-compose -f nvidia.yml up
+# If your GPU is accessible, you should see the output of `nvidia-smi`.
+# For more information, visit:
+# https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html
+#
+services:
+  nvidia-test:
+    image: ubuntu
+    command: nvidia-smi
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

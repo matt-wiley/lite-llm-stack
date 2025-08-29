@@ -5,6 +5,7 @@ model_list: []
 general_settings:
   master_key: "sk-1234"  # Change this to a secure key
   enable_mcp_gateway: true
+  store_model_in_db: true
   # Database URL will be set via environment variable in docker compose
 
 # LiteLLM specific settings
@@ -12,6 +13,8 @@ litellm_settings:
   drop_params: true  # Automatically handle incompatible parameters
   set_verbose: false  # Set to true for debugging
   request_timeout: 60  # Increase for reasoning models
+  success_callback: ["generic"]
+  failure_callback: ["generic"]
 
 # Router settings for reliability
 router_settings:
